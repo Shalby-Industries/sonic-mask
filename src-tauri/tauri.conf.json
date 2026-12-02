@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sonic Mask",
+  "mainBinaryName": "Sonic Mask",
+  "version": "0.1.0",
+  "identifier": "com.shalbyindustries.sonicmask",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Sonic Mask",
+        "width": 880,
+        "height": 720,
+        "minWidth": 720,
+        "minHeight": 640,
+        "backgroundColor": "#141311",
+        "backgroundThrottling": "disabled"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "startMenuFolder": "Sonic Mask",
+        "displayLanguageSelector": false,
+        "languages": ["English"]
+      }
+    },
+    "publisher": "Shalby Industries",
+    "copyright": "Copyright 2026 Shalby Industries. MIT License.",
+    "category": "Music",
+    "shortDescription": "The free, open-source voice changer",
+    "longDescription": "Change your voice live in Discord, games and streams through a virtual mic.",
+    "homepage": "https://github.com/Shalby-Industries/sonic-mask"
+  }
+}

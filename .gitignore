@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+
+# Build outputs
+target/
+src-tauri/gen/
+dist/
+release/
+
+# Environment files
+.env
+.env.*
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Local agent and design tooling
+.claude/
+CLAUDE.md
+AGENTS.md
+.superpowers/
+.impeccable/

@@ -1,0 +1,18 @@
+{
+  "name": "sonic-mask",
+  "version": "0.1.0",
+  "description": "Sonic Mask: the free, open-source voice changer",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "ui": "node tools/serve.mjs",
+    "test": "cargo test --workspace",
+    "m0": "cargo run -p sonic-mask-engine --release --example passthrough --"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6"
+  },
+  "type": "module"
+}

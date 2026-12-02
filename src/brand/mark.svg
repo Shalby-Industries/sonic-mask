@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Sonic Mask mark: Sonic Dominion's white-label pressing, worn as a mask.
+       Sleeve black ground, the white label with two eye slits, the red on-air arc. -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#121110"/>
+  <circle cx="512" cy="512" r="352" fill="#1b1917"/>
+  <g fill="none" stroke="#34302c" stroke-width="10">
+    <circle cx="512" cy="512" r="326"/>
+    <circle cx="512" cy="512" r="292"/>
+  </g>
+  <!-- the label as a mask -->
+  <circle cx="512" cy="512" r="236" fill="#eef0ec"/>
+  <path d="M360 468 q56 -52 112 0 q-56 40 -112 0z M552 468 q56 -52 112 0 q-56 40 -112 0z" fill="#121110"/>
+  <path d="M432 600 q80 56 160 0" fill="none" stroke="#121110" stroke-width="22" stroke-linecap="round"/>
+  <!-- stylus arc: on air -->
+  <circle cx="512" cy="512" r="408" fill="none" stroke="#d9302a" stroke-width="52" stroke-linecap="round"
+          stroke-dasharray="1922 2564" transform="rotate(-90 512 512)"/>
+</svg>

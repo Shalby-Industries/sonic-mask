@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sonic Mask</title>
+    <link rel="icon" href="brand/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/BigShouldersDisplay-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/SchibstedGrotesk-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/MartianMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/app.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <img class="mark" src="brand/mark.svg" alt="" width="28" height="28" />
+        <h1 class="brand">Sonic Mask</h1>
+        <span class="milestone">M0 test bench</span>
+        <span class="air" id="air" data-on="false">Off</span>
+      </header>
+
+      <section class="panel route" aria-labelledby="route-h">
+        <h2 id="route-h">Route</h2>
+        <label class="field">
+          <span>Microphone</span>
+          <select id="input"></select>
+        </label>
+        <label class="field">
+          <span>Send to (virtual mic)</span>
+          <select id="output"></select>
+        </label>
+        <label class="field">
+          <span>Hear myself on</span>
+          <select id="monitor"></select>
+        </label>
+        <label class="field">
+          <span>Reserve against dropouts</span>
+          <select id="safety">
+            <option value="1">1 ms (lowest delay)</option>
+            <option value="2" selected>2 ms</option>
+            <option value="4">4 ms</option>
+            <option value="8">8 ms (safest)</option>
+          </select>
+        </label>
+        <div class="route-actions">
+          <button class="go" id="go" type="button">Start</button>
+          <button class="quiet" id="refresh" type="button">Refresh devices</button>
+        </div>
+        <p class="hint" id="cable-hint"></p>
+      </section>
+
+      <section class="panel voice" aria-labelledby="voice-h">
+        <h2 id="voice-h">Voice</h2>
+        <div class="voices" role="radiogroup" aria-label="Voice">
+          <button class="pad" role="radio" data-voice="clean" aria-checked="true" type="button">
+            <span class="pad-name">Clean</span><span class="pad-note">Your mic as it is</span>
+          </button>
+          <button class="pad" role="radio" data-voice="robot" aria-checked="false" type="button">
+            <span class="pad-name">Robot</span><span class="pad-note">Test voice: ring mod</span>
+          </button>
+        </div>
+        <label class="field gain">
+          <span>Gain <output id="gain-out">0 dB</output></span>
+          <input id="gain" type="range" min="-24" max="12" step="0.5" value="0" />
+        </label>
+        <div class="toggles">
+          <label class="toggle"><input id="mute" type="checkbox" /><span>Mute</span></label>
+          <label class="toggle"><input id="hear" type="checkbox" /><span>Hear myself</span></label>
+        </div>
+        <div class="meters">
+          <div class="meter"><span>In</span><div class="bar"><i id="m-in"></i></div></div>
+          <div class="meter"><span>Out</span><div class="bar"><i id="m-out"></i></div></div>
+        </div>
+      </section>
+
+      <section class="panel latency" aria-labelledby="lat-h">
+        <h2 id="lat-h">Added latency</h2>
+        <div class="readout">
+          <span class="big" id="lat">--</span><span class="unit">ms</span>
+          <span class="verdict" id="verdict"></span>
+        </div>
+        <div class="scale" aria-hidden="true">
+          <div class="scale-fill" id="lat-bar"></div>
+          <div class="scale-target" title="30 ms target"></div>
+        </div>
+        <p class="scale-legend"><span>0</span><span>30 ms target</span><span>60</span></p>
+        <dl class="breakdown">
+          <div><dt>Mic packet</dt><dd id="b-mic">--</dd></div>
+          <div><dt>Our buffer</dt><dd id="b-ring">--</dd></div>
+          <div><dt>Cable side</dt><dd id="b-cable">--</dd></div>
+          <div><dt>Worst (1 s)</dt><dd id="b-peak">--</dd></div>
+          <div><dt>Dropouts</dt><dd id="b-drop">--</dd></div>
+          <div><dt>CPU (audio)</dt><dd id="b-cpu">--</dd></div>
+        </dl>
+        <details class="info">
+          <summary>Stream details</summary>
+          <pre id="info">Not running.</pre>
+        </details>
+      </section>
+
+      <footer class="foot" id="foot">In Discord: User Settings, Voice &amp; Video, Input Device: <b>CABLE Output</b>.</footer>
+    </div>
+    <div class="toast" id="toast" role="alert" hidden></div>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
