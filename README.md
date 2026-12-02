@@ -4,8 +4,8 @@
 
 <p align="center"><b>The free, open-source voice changer for Discord, games and streaming.</b><br>A Shalby Industries project, built in Rust like <a href="https://github.com/Shalby-Industries/sonic-dominion">Sonic Dominion</a>.</p>
 
-> **Status: M0, the latency test bench.** It routes your mic into VB-CABLE with one test voice
-> and measures the delay it adds. Real voices come in M1. See [the plan](#roadmap).
+> **Status: M1, the Voicebox.** 25 voices, background effects, global hotkeys and a tray icon.
+> Voicelab and the soundboard come later. See [the roadmap](#roadmap).
 
 ## How it works
 
@@ -20,7 +20,7 @@ mic ──► Sonic Mask engine (Rust, own thread) ──► CABLE Input ══ 
 All audio runs in a native Rust thread at "Pro Audio" priority. The window only sends settings
 and reads stats, so the UI can never cause a glitch.
 
-## Try M0
+## Try it
 
 You need Windows 10 or 11, [VB-CABLE](https://vb-audio.com/Cable/) (free), [Rust](https://rustup.rs)
 and [Node.js](https://nodejs.org).
@@ -30,15 +30,46 @@ npm install
 npm run dev
 ```
 
-Pick your mic, leave **Send to** on CABLE Input, press **Start**. In Discord set **Input Device**
-to **CABLE Output**. Try **Robot** to hear that the effect path is live.
+Sonic Mask starts listening as soon as it opens. In Discord set **Input Device** to
+**CABLE Output**, then pick a voice. Your mic and headphones are under **Settings**.
 
-Or run the measurement from the command line, which prints a PASS/FAIL against the 30 ms target:
+## The Voicebox
+
+Every voice is an original Sonic Mask design with its own picture and a few controls.
+
+| Family | Voices |
+| --- | --- |
+| Basics | Clean |
+| Pitch | Deep, Giant, Chipmunk |
+| Machines | Robot, Cyborg, Alien, 8-Bit |
+| Radio | Radio, Telephone, Walkie-Talkie, Megaphone, Pilot, Old Broadcast |
+| Places | Cave, Cathedral, Bathroom, Arena, Underwater |
+| Creatures | Demon, Ghost, Monster |
+| Fun | Echo, Twins, Helium |
+
+- **Voice changer** is the master switch: off means your own voice, whatever voice is picked.
+- **Background** plays the ambience of voices that have one (radio static, cockpit drone, cave
+  drips, bubbles, wind, rumble, record crackle). All generated live; the app ships no sound files.
+- **Hotkeys** work while you're in a game: one per voice (press it again to go back to Clean),
+  plus Voice changer, Background, Mute and Hear myself. Set them in the voice panel and Settings.
+- **Tray**: closing the window keeps Sonic Mask running; the tray menu has Voice changer and
+  Background. Settings can start it with Windows.
+
+Voices are racks of effect blocks in `crates/engine/src/fx.rs` (pitch shift, filters, reverb, echo,
+chorus/flanger, drive, bit-crush, ring mod, tremolo) described as data in
+`crates/engine/src/voices.rs`. Switching voices crossfades for 15 ms so it never clicks.
+
+Pitch voices add 8–14 ms on top of the stream (the shifter needs a short window of audio); the
+app shows that per voice. Every voice uses under 4% of one core.
+
+## Command-line test
+
+Prints a PASS/FAIL against the 30 ms target, for any voice:
 
 ```powershell
 npm run m0 -- --list
 npm run m0 -- --seconds 20
-npm run m0 -- --in "USB" --monitor "Headphones" --robot --safety 1
+npm run m0 -- --in "USB" --monitor "Headphones" --voice robot --background --safety 1
 ```
 
 ## Latency
@@ -65,13 +96,20 @@ packet age, 13 ms in our buffer and 5–13 ms on the cable side.
 
 | Path | What |
 | --- | --- |
-| `crates/engine` | The voice engine: WASAPI streams, ring buffers, effects, latency stats. No UI. |
-| `crates/engine/examples/passthrough.rs` | The M0 command-line test |
+| `crates/engine` | The voice engine: WASAPI streams, ring buffers, effects, voices, latency stats. No UI. |
+| `crates/engine/examples/passthrough.rs` | The command-line test |
 | `src-tauri` | The Tauri 2 app shell |
-| `src` | The window (vanilla JS, no build step) |
+| `src` | The window (vanilla JS, no build step); voice pictures are SVG in `src/js/art.js` |
 
 ```powershell
 cargo test --workspace
+```
+
+To work on the window in a plain browser, write the voice catalog once and serve `src`:
+
+```powershell
+cargo test -p sonic-mask -- --ignored dump_catalog
+npm run ui
 ```
 
 ## Roadmap
@@ -79,8 +117,8 @@ cargo test --workspace
 | Milestone | Goal |
 | --- | --- |
 | M0 | Mic to VB-CABLE under 30 ms, measured |
-| M1 | Voicebox: 20–30 voices (pitch, formant, robot, radio, cave), hotkeys, tray |
-| M2 | Voicelab chain editor, soundboard in the same mic, background effects |
+| M1 | Voicebox: 25 voices with background effects, hotkeys, tray (done) |
+| M2 | Voicelab chain editor, formant-preserving pitch, soundboard in the same mic |
 | M3 | Control API and Stream Deck, AI voices (optional), macOS |
 
 ## Clean-room

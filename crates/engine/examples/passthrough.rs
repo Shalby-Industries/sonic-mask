@@ -2,12 +2,12 @@
 //!
 //!   cargo run -p sonic-mask-engine --release --example passthrough -- --list
 //!   cargo run -p sonic-mask-engine --release --example passthrough -- --seconds 20
-//!   cargo run -p sonic-mask-engine --release --example passthrough -- --in "USB" --monitor "Headphones" --robot
+//!   cargo run -p sonic-mask-engine --release --example passthrough -- --in "USB" --monitor "Headphones" --voice robot
 //!
 //! Device options match an exact id or part of the name. Exits non-zero if the average
 //! latency is over 30 ms or there were dropouts after the first second.
 
-use sonic_mask_engine::{dsp::Voice, find, list_devices, Config, Controls, Engine};
+use sonic_mask_engine::{find, list_devices, voices, Config, Controls, Engine};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -56,10 +56,18 @@ fn main() {
     let seconds: u64 = arg(&args, "--seconds").and_then(|v| v.parse().ok()).unwrap_or(10);
 
     let controls = Arc::new(Controls::default());
-    if args.iter().any(|a| a == "--robot") {
-        controls.set_voice(Voice::Robot);
+    if let Some(id) = arg(&args, "--voice") {
+        match voices::find(&id) {
+            Some(i) => controls.set_voice(i),
+            None => {
+                let ids: Vec<&str> = voices::VOICES.iter().map(|v| v.id).collect();
+                eprintln!("No voice {id:?}. Voices: {}", ids.join(", "));
+                std::process::exit(2);
+            }
+        }
     }
     controls.set_hear_myself(config.monitor.is_some());
+    controls.set_background(args.iter().any(|a| a == "--background"));
 
     let name = |list: &[sonic_mask_engine::DeviceInfo], id: &Option<String>, fallback: &str| {
         id.as_ref().and_then(|id| list.iter().find(|d| &d.id == id)).map(|d| d.name.clone()).unwrap_or_else(|| fallback.into())
@@ -113,9 +121,10 @@ fn main() {
 
     let pass = last.latency_ms > 0.0 && last.latency_ms <= TARGET_MS && dropouts_after_warmup == 0;
     println!(
-        "\n{}: average {:.1} ms (target {TARGET_MS} ms), {} dropouts after warm-up, {:.1}% CPU on the audio thread",
+        "\n{}: average {:.1} ms (target {TARGET_MS} ms) + {:.1} ms voice, {} dropouts after warm-up, {:.1}% CPU on the audio thread",
         if pass { "PASS" } else { "FAIL" },
         last.latency_ms,
+        last.voice_ms,
         dropouts_after_warmup,
         last.load * 100.0
     );
