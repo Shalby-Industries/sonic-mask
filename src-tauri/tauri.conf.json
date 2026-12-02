@@ -13,10 +13,10 @@
       {
         "label": "main",
         "title": "Sonic Mask",
-        "width": 880,
-        "height": 720,
-        "minWidth": 720,
-        "minHeight": 640,
+        "width": 1240,
+        "height": 800,
+        "minWidth": 980,
+        "minHeight": 620,
         "backgroundColor": "#141311",
         "backgroundThrottling": "disabled"
       }

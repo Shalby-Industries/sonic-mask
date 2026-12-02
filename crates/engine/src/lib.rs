@@ -4,8 +4,12 @@
 //! write it to the virtual cable (and to headphones when "Hear myself" is on). The UI never
 //! touches audio; it sets [`Controls`] (atomics) and reads [`Stats`].
 
+pub mod bed;
 pub mod dsp;
+pub mod fx;
 pub mod timing;
+pub mod voicebox;
+pub mod voices;
 
 #[cfg(windows)]
 mod wasapi;
@@ -70,17 +74,34 @@ pub struct Config {
 pub struct Controls {
     gain_bits: AtomicU32,
     voice: AtomicU32,
+    changer: AtomicBool,
+    background: AtomicBool,
     muted: AtomicBool,
     hear_myself: AtomicBool,
+    /// Every voice's control values (f32 bits), `MAX_CONTROLS` slots per voice.
+    params: Box<[AtomicU32]>,
+    /// Bumped on every param change so the audio thread only re-reads them when needed.
+    params_gen: AtomicU32,
 }
 
 impl Default for Controls {
     fn default() -> Self {
+        let mut params = Vec::with_capacity(voices::VOICES.len() * voices::MAX_CONTROLS);
+        for v in voices::VOICES {
+            for i in 0..voices::MAX_CONTROLS {
+                let d = v.controls.get(i).map_or(0.0, |c| c.default);
+                params.push(AtomicU32::new(d.to_bits()));
+            }
+        }
         Controls {
             gain_bits: AtomicU32::new(1.0f32.to_bits()),
-            voice: AtomicU32::new(dsp::Voice::Clean as u32),
+            voice: AtomicU32::new(0),
+            changer: AtomicBool::new(true),
+            background: AtomicBool::new(false),
             muted: AtomicBool::new(false),
             hear_myself: AtomicBool::new(false),
+            params: params.into_boxed_slice(),
+            params_gen: AtomicU32::new(0),
         }
     }
 }
@@ -93,11 +114,42 @@ impl Controls {
     pub fn gain(&self) -> f32 {
         f32::from_bits(self.gain_bits.load(Ordering::Relaxed))
     }
-    pub fn set_voice(&self, v: dsp::Voice) {
-        self.voice.store(v as u32, Ordering::Relaxed);
+    /// Select a voice by its catalog index (see [`voices::VOICES`]).
+    pub fn set_voice(&self, index: usize) {
+        self.voice.store(index.min(voices::VOICES.len() - 1) as u32, Ordering::Relaxed);
     }
-    pub fn voice(&self) -> dsp::Voice {
-        dsp::Voice::from_u32(self.voice.load(Ordering::Relaxed))
+    pub fn voice(&self) -> usize {
+        self.voice.load(Ordering::Relaxed) as usize
+    }
+    /// The master switch. Off = your clean voice, whatever voice is selected.
+    pub fn set_changer(&self, on: bool) {
+        self.changer.store(on, Ordering::Relaxed);
+    }
+    pub fn changer_on(&self) -> bool {
+        self.changer.load(Ordering::Relaxed)
+    }
+    /// Background beds (static, wind...) for the voices that have one.
+    pub fn set_background(&self, on: bool) {
+        self.background.store(on, Ordering::Relaxed);
+    }
+    pub fn background_on(&self) -> bool {
+        self.background.load(Ordering::Relaxed)
+    }
+    /// Set control `control` of voice `voice`, clamped to its range. False if either
+    /// index doesn't exist.
+    pub fn set_param(&self, voice: usize, control: usize, value: f32) -> bool {
+        let Some(c) = voices::VOICES.get(voice).and_then(|v| v.controls.get(control)) else {
+            return false;
+        };
+        self.params[voice * voices::MAX_CONTROLS + control].store(c.clamp(value).to_bits(), Ordering::Relaxed);
+        self.params_gen.fetch_add(1, Ordering::Release);
+        true
+    }
+    pub fn param(&self, voice: usize, control: usize) -> f32 {
+        f32::from_bits(self.params[voice * voices::MAX_CONTROLS + control].load(Ordering::Relaxed))
+    }
+    pub fn params_gen(&self) -> u32 {
+        self.params_gen.load(Ordering::Acquire)
     }
     pub fn set_muted(&self, on: bool) {
         self.muted.store(on, Ordering::Relaxed);
@@ -129,6 +181,7 @@ pub(crate) struct SharedStats {
     capture_age: AtomicU64,
     queue: AtomicU64,
     fill: AtomicU64,
+    voice_ms: AtomicU32,
     info: std::sync::Mutex<String>,
     error: std::sync::Mutex<Option<String>>,
 }
@@ -176,6 +229,8 @@ pub struct Stats {
     pub queue_ms: f64,
     /// Part of `queue_ms` still in our own output buffer, the rest is past it (ms, smoothed).
     pub fill_ms: f64,
+    /// Delay the active voice adds on top of `latency_ms` (pitch shifting needs a little).
+    pub voice_ms: f32,
     /// Stream details found at start (device formats, Windows-reported latencies).
     pub info: String,
     /// Why the engine stopped, if it stopped on its own.
@@ -244,6 +299,7 @@ impl Engine {
             capture_age_ms: SharedStats::f64(&s.capture_age),
             queue_ms: SharedStats::f64(&s.queue),
             fill_ms: SharedStats::f64(&s.fill),
+            voice_ms: SharedStats::f32(&s.voice_ms),
             info: s.info.lock().unwrap().clone(),
             error: s.error.lock().unwrap().clone(),
         }
@@ -295,8 +351,10 @@ mod tests {
         assert!((dsp::gain_to_db(c.gain()) - 24.0).abs() < 1e-3);
         c.set_gain_db(f32::NAN);
         assert_eq!(c.gain(), 1.0);
-        c.set_voice(dsp::Voice::Robot);
-        assert_eq!(c.voice(), dsp::Voice::Robot);
+        c.set_voice(3);
+        assert_eq!(c.voice(), 3);
+        c.set_voice(10_000);
+        assert_eq!(c.voice(), voices::VOICES.len() - 1);
     }
 
     #[test]
@@ -307,3 +365,4 @@ mod tests {
         assert_eq!(SharedStats::f32(&s.input_peak), 0.5);
     }
 }
+

@@ -5,7 +5,8 @@
 //! clock. Outputs open in Windows' low-latency mode (smallest period the driver allows)
 //! when the device mixes at 48 kHz; otherwise in standard mode, where Windows converts.
 
-use crate::dsp::{peak, Chain};
+use crate::dsp::peak;
+use crate::voicebox::Voicebox;
 use crate::timing::{latency_ms, Feeder, LatencyTrack, Pull};
 use crate::{Config, Controls, DeviceInfo, Devices, SharedStats, RATE};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -377,6 +378,8 @@ pub fn run(config: Config, controls: &Controls, stats: &SharedStats, stop: &Atom
     let mut task = 0u32;
     let mmcss = unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut task) }.ok();
 
+    // Every voice's rack is built before the streams start, so the first packets aren't late.
+    let mut voicebox = Voicebox::new(RATE);
     let mut s = match unsafe { setup(&config) } {
         Ok(s) => s,
         Err(e) => {
@@ -390,7 +393,7 @@ pub fn run(config: Config, controls: &Controls, stats: &SharedStats, stop: &Atom
     stats.running.store(true, Ordering::Relaxed);
     let _ = ready.send(Ok(()));
 
-    if let Err(e) = unsafe { pump(&mut s, controls, stats, stop) } {
+    if let Err(e) = unsafe { pump(&mut s, &mut voicebox, controls, stats, stop) } {
         *stats.error.lock().unwrap() = Some(format!("Audio stopped: {}", e.message()));
     }
     stats.running.store(false, Ordering::Relaxed);
@@ -407,8 +410,7 @@ fn ema(avg: &mut f64, v: f64) {
     *avg = if *avg < 0.0 { v } else { *avg + (v - *avg) * 0.05 };
 }
 
-unsafe fn pump(s: &mut Streams, controls: &Controls, stats: &SharedStats, stop: &AtomicBool) -> WinResult<()> {
-    let mut chain = Chain::new(RATE);
+unsafe fn pump(s: &mut Streams, voicebox: &mut Voicebox, controls: &Controls, stats: &SharedStats, stop: &AtomicBool) -> WinResult<()> {
     let mut buf = vec![0.0f32; MAX_PACKET];
     let mut latency = LatencyTrack::new((RATE / s.source.period.max(1)).max(1));
     let (mut busy, mut busy_audio) = (0.0f64, 0.0f64);
@@ -456,7 +458,8 @@ unsafe fn pump(s: &mut Streams, controls: &Controls, stats: &SharedStats, stop: 
                 let block = &mut buf[..n];
 
                 SharedStats::raise_peak(&stats.input_peak, peak(block));
-                chain.process(block, controls.gain(), controls.voice());
+                voicebox.process(block, controls);
+                stats.voice_ms.store(voicebox.latency_ms().to_bits(), Ordering::Relaxed);
                 if controls.muted() {
                     s.cable.feeder.push_silence(n);
                 } else {
